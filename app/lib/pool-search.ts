@@ -12,7 +12,10 @@ export interface PoolSearchToken {
   mint: string;
   symbol: string;
   verified: boolean;
+  icon: string | null;
   priceUsd: number | null;
+  /** Percent over the last 24 h, from Jupiter. */
+  priceChange24h: number | null;
 }
 
 export interface PoolSearchResult {

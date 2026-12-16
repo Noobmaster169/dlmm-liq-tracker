@@ -8,6 +8,7 @@ import {
   type PoolView,
   type PoolWindow,
 } from "@/app/lib/pool-search";
+import { getTokenMeta, type TokenMeta } from "@/app/lib/token-meta";
 
 const METEORA_HOST = process.env.METEORA_DLMM_API_HOST?.trim() || "https://dlmm.datapi.meteora.ag";
 
@@ -45,18 +46,20 @@ const VIEW_QUERY: Record<PoolView, (w: PoolWindow) => { sort: string; filter: st
   new: () => ({ sort: "pool_created_at:desc", filter: "tvl>5000" }),
 };
 
-const token = (t: MeteoraToken) => ({
+const token = (t: MeteoraToken, meta: TokenMeta | undefined) => ({
   mint: t.address,
   symbol: t.symbol,
   verified: t.is_verified,
-  priceUsd: t.price ?? null,
+  icon: meta?.icon ?? null,
+  priceUsd: meta?.usdPrice ?? t.price ?? null,
+  priceChange24h: meta?.priceChange24h ?? null,
 });
 
-const toResult = (p: MeteoraPool, w: PoolWindow): PoolSearchResult => ({
+const toResult = (p: MeteoraPool, w: PoolWindow, meta: Map<string, TokenMeta>): PoolSearchResult => ({
   address: p.address,
   name: p.name,
-  tokenX: token(p.token_x),
-  tokenY: token(p.token_y),
+  tokenX: token(p.token_x, meta.get(p.token_x.address)),
+  tokenY: token(p.token_y, meta.get(p.token_y.address)),
   binStep: p.pool_config.bin_step,
   baseFeePct: p.pool_config.base_fee_pct,
   tvl: p.tvl,
@@ -95,11 +98,13 @@ export async function GET(req: NextRequest) {
   }
 
   const body = (await res.json()) as { total: number; pages: number; current_page: number; data: MeteoraPool[] };
+  const pools = body.data.filter((p) => !p.is_blacklisted);
+  const meta = await getTokenMeta(pools.flatMap((p) => [p.token_x.address, p.token_y.address]));
   const out: PoolSearchPage = {
     total: body.total,
     page: body.current_page,
     pages: body.pages,
-    pools: body.data.filter((p) => !p.is_blacklisted).map((p) => toResult(p, win)),
+    pools: pools.map((p) => toResult(p, win, meta)),
   };
   return NextResponse.json(out, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });
 }
