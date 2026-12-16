@@ -141,7 +141,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pool
               jsonrpc: "2.0",
               id: 1,
               method: "getTransaction",
-              params: [signature, { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 }],
+              params: [signature, { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 1 }],
             }),
           }).catch(() => null);
           if (!res?.ok) continue;
