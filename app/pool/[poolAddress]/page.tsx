@@ -5,6 +5,13 @@ import { PoolData } from "@/app/lib/types";
 import { PoolHeader } from "./components/PoolHeader";
 import { LiquidityChart } from "./components/LiquidityChart";
 import { PriceChart } from "./components/PriceChart";
+import { LiveBins } from "./components/LiveBins";
+
+const TABS = [
+  { id: "live", label: "Live Bin" },
+  { id: "distribution", label: "Liq Distribution" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
 const POOL_REFETCH_COOLDOWN = 30_000; // 30 seconds
 
@@ -18,6 +25,7 @@ export default function PoolPage({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const lastPoolFetchRef = useRef(0);
+  const [tab, setTab] = useState<TabId>("live");
 
   const fetchPool = useCallback(async () => {
     try {
@@ -76,7 +84,46 @@ export default function PoolPage({
         activeUsdPrice={pool.tokenX.usdPrice}
         onBinChange={handleBinChange}
       />
-      <LiquidityChart pool={pool} />
+
+      <div role="tablist" aria-label="Pool views" className="mt-6 mb-4 flex gap-1 border-b border-white/10"
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          const i = TABS.findIndex((t) => t.id === tab);
+          const next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+          setTab(next.id);
+          document.getElementById(`tab-${next.id}`)?.focus();
+        }}
+      >
+        {TABS.map((t) => {
+          const selected = t.id === tab;
+          return (
+            <button
+              key={t.id}
+              id={`tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`panel-${t.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setTab(t.id)}
+              className={`relative -mb-px inline-flex h-11 items-center gap-2 px-4 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 ${
+                selected ? "text-gray-100 border-b-2 border-blue-400" : "text-gray-400 hover:text-gray-200 border-b-2 border-transparent"
+              }`}
+            >
+              {t.id === "live" && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />}
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* both stay mounted so the live stream keeps recording while you look at the distribution */}
+      <div id="panel-live" role="tabpanel" aria-labelledby="tab-live" hidden={tab !== "live"}>
+        <LiveBins pool={pool} />
+      </div>
+      <div id="panel-distribution" role="tabpanel" aria-labelledby="tab-distribution" hidden={tab !== "distribution"}>
+        <LiquidityChart pool={pool} />
+      </div>
     </div>
   );
 }
